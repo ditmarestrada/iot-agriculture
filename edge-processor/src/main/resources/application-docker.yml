@@ -1,0 +1,10 @@
+mqtt:
+  edge:
+    host: mqtt-broker
+  cloud:
+    host: mqtt-broker-cloud
+    port: 1883    
+
+spring:
+  datasource:
+    url: jdbc:h2:file:/data/edgedb;AUTO_SERVER=TRUE

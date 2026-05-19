@@ -1,0 +1,50 @@
+# Cloud API - Configuración
+spring:
+  application:
+    name: cloud-api
+
+  # Base de datos H2 cloud
+  datasource:
+    url: jdbc:h2:mem:clouddb
+    driver-class-name: org.h2.Driver
+    username: cloud
+    password: cloud123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    database-platform: org.hibernate.dialect.H2Dialect
+
+  # Consola H2 (Útil para debug)
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  # Jackson
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+  # CORS (para que el dashboard pueda llamar)
+  mvc:
+    cors:
+      allowed-origins: "*"
+      allowed-methods: GET, POST, PUT, DELETE
+      allowed-headers: "*"
+
+# Configuración MQTT
+mqtt:
+  cloud:
+    host: localhost
+    port: 1884
+    client-id: cloud-api-subscriber
+    topic:
+      subscribe: cloud/lecturas/#
+# Logging
+logging:
+  level:
+    com.tfm.iot: DEBUG
+
+server:
+  port: 8080

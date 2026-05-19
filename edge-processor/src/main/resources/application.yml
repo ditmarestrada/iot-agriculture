@@ -1,0 +1,73 @@
+# Edge Processor - Configuración
+
+spring:
+  application:
+    name: edge-processor
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+  # Base de datos local H2
+  # Modo FILE: los datos sobreviven reinicios del contenedor
+  # Esto es crítico para el comportamiento offline-first
+  datasource:
+    url: jdbc:h2:file:/data/edgedb;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: edge
+    password: edge123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    database-platform: org.hibernate.dialect.H2Dialect
+
+  # Consola H2 (Útil para debug en desarrollo)
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# Configuración MQTT
+mqtt:
+  edge:
+    host: localhost   # localhost en local, mqtt-broker en Docker
+    port: 1883
+    client-id: edge-processor-subscriber-01
+    topic:
+      subscribe: campo/sensores
+      actuator: campo/actuadores
+  cloud:
+    host: localhost
+    port: 1884
+    client-id: edge-processor-publisher-01
+    topic:
+      sync: cloud/lecturas
+
+# ── Configuración Cloud Sync ────────────────
+cloud:
+  sync:
+    interval-ms: 30000      # Intenta sincronizar cada 30 segundos
+    
+# Umbrales de alerta (configurables en vivo)
+edge:
+  thresholds:
+    humidity-min: 40.0      # Por debajo activar riego
+    temperature-max: 32.0   # Por encima alerta calor
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: always
+
+# Logging
+logging:
+  level:
+    com.tfm.iot: DEBUG
+
+server:
+  port: 8081

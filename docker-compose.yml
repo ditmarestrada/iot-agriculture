@@ -1,0 +1,153 @@
+version: '3.8'
+
+# ══════════════════════════════════════════════════════════
+# Pipeline IoT Edge-Cloud Agrícola
+# Autor: TFM - Plataforma SaaS Multi-Tenant
+# Descripción: Simula el flujo completo campo → edge → cloud
+# ══════════════════════════════════════════════════════════
+
+services:
+
+  # ────────────────────────────────────────
+  # BROKER MQTT (Mosquitto)
+  # Equivale al broker del nodo edge real
+  # Recibe mensajes del gateway LoRa (simulado)
+  # ────────────────────────────────────────
+  mqtt-broker:
+    image: eclipse-mosquitto:2.0
+    container_name: mqtt-broker
+    ports:
+      - "1883:1883"   # MQTT estándar
+      - "9001:9001"   # WebSocket (opcional para debug)
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-logs:/mosquitto/log
+    networks:
+      - edge-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-t", "health", "-m", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ────────────────────────────────────────
+  # SENSOR SIMULADO
+  # SOLO para la demo — sustituye al gateway LoRa real
+  # En producción real este servicio NO existe:
+  # los datos llegan del gateway LoRa físico
+  # ────────────────────────────────────────
+  sensor-simulator:
+    build:
+      context: ./sensor-simulator
+      dockerfile: Dockerfile
+    container_name: sensor-simulator
+    environment:
+      - MQTT_BROKER_HOST=mqtt-broker
+      - MQTT_BROKER_PORT=1883
+      - MQTT_TOPIC=campo/sensores
+      - SENSOR_INTERVAL_MS=5000       # Publica cada 5 segundos
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - edge-network
+    depends_on:
+      mqtt-broker:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ────────────────────────────────────────
+  # EDGE PROCESSOR
+  # Corazón del sistema edge
+  # Opera de forma autónoma sin conexión a cloud
+  # Sincroniza con cloud-api cuando hay conexión
+  # ────────────────────────────────────────
+  edge-processor:
+    build:
+      context: ./edge-processor
+      dockerfile: Dockerfile
+    container_name: edge-processor
+    environment:
+      - CLOUD_API_URL=http://cloud-api:8080
+      - SYNC_INTERVAL_MS=30000        # Intenta sincronizar cada 30 segundos
+      - HUMIDITY_ALERT_THRESHOLD=40   # Activa riego si humedad < 40%
+      - TEMP_ALERT_THRESHOLD=32       # Alerta si temperatura > 32°C
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - edge-network
+      - cloud-network
+    depends_on:
+      mqtt-broker:
+        condition: service_healthy
+      mqtt-broker-cloud:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ────────────────────────────────────────
+  # BROKER MQTT (Mosquitto)
+  # Equivale al broker del nodo edge real
+  # Recibe mensajes del gateway LoRa (simulado)
+  # ────────────────────────────────────────
+  mqtt-broker-cloud:
+    image: emqx:5.0
+    container_name: mqtt-broker-cloud
+    ports:
+      - "1884:1883"     # MQTT cloud (distinto puerto para no colisionar)
+      - "18083:18083"   # Dashboard EMQX — muy útil para la demo
+    environment:
+      - EMQX_DASHBOARD__DEFAULT_PASSWORD=tfm_demo_2024  # cambia el default
+    networks:
+      - cloud-network   # solo cloud, correcto
+    healthcheck:
+      test: ["CMD", "emqx", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s  # EMQX tarda más en arrancar que Mosquitto
+    restart: unless-stopped
+
+  # ────────────────────────────────────────
+  # CLOUD API
+  # Recibe datos sincronizados desde el edge
+  # Expone API REST y dashboard web
+  # ────────────────────────────────────────
+  cloud-api:
+    build:
+      context: ./cloud-api
+      dockerfile: Dockerfile
+    container_name: cloud-api
+    ports:
+      - "8080:8080"   # Dashboard accesible desde el navegador
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - cloud-network
+    restart: unless-stopped
+
+# ══════════════════════════════════════════════════════════
+# REDES
+# edge-network:  sensor-simulator + mqtt-broker + edge-processor
+# cloud-network: edge-processor + cloud-api
+#
+# CLAVE PARA LA DEMO:
+# Para simular pérdida de conectividad ejecutar:
+#   docker network disconnect iot-edge-cloud-agricola_cloud-network edge-processor
+# Para restaurar:
+#   docker network connect iot-edge-cloud-agricola_cloud-network edge-processor
+# ══════════════════════════════════════════════════════════
+networks:
+  edge-network:
+    name: edge-network
+    driver: bridge
+  cloud-network:
+    name: cloud-network
+    driver: bridge
+
+# ══════════════════════════════════════════════════════════
+# VOLÚMENES
+# Persistencia del broker MQTT
+# ══════════════════════════════════════════════════════════
+volumes:
+  mosquitto-data:
+  mosquitto-logs:

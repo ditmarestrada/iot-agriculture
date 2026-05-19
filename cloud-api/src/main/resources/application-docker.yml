@@ -1,0 +1,4 @@
+mqtt:
+  cloud:
+    host: mqtt-broker-cloud
+    port: 1883

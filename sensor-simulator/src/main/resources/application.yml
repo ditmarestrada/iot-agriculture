@@ -1,0 +1,58 @@
+# Sensor Simulator - Configuración
+
+spring:
+  application:
+    name: sensor-simulator    
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+# Configuración MQTT
+mqtt:
+  broker:
+    host: localhost        # En Docker se sobreescribe con mqtt-broker
+    port: 1883
+  topic:
+    sensores: campo/sensores
+  client-id: sensor-simulator-01
+
+# Configuración del simulador
+sensor:
+  interval-ms: 5000        # Publica cada 5 segundos
+  field-id: finca-001      # Identificador de la finca (multi-tenant futuro)
+  # Rangos realistas para agricultura española
+  temperature:
+    min: 15.0
+    max: 38.0
+  humidity:
+    min: 25.0
+    max: 95.0
+  ph:
+    min: 5.5
+    max: 7.5
+
+# Actuator (health check)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+
+# Logging 
+logging:
+  level:
+    com.tfm.iot: DEBUG
+
+---
+# Perfil Docker - sobreescribe host del broker
+spring:
+  config:
+    activate:
+      on-profile: docker
+
+mqtt:
+  broker:
+    host: mqtt-broker      # Nombre del servicio en docker-compose
