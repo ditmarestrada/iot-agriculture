@@ -85,9 +85,9 @@ services:
     restart: unless-stopped
 
   # ────────────────────────────────────────
-  # BROKER MQTT (Mosquitto)
-  # Equivale al broker del nodo edge real
-  # Recibe mensajes del gateway LoRa (simulado)
+  # BROKER MQTT (EMQX)
+  # Equivale al broker del nodo cloud real
+  # Broker MQTT en el cloud
   # ────────────────────────────────────────
   mqtt-broker-cloud:
     image: emqx:5.0
